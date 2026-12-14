@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { DONE_COLOR, PALETTE } from '@/constants/colors';
 import { supabase } from '@/lib/supabase';
 
+
 type Semester = { id: string; name: string; color: string; is_done: boolean };
 type Module = {
   id: string;
@@ -99,8 +100,11 @@ export default function SemesterScreen() {
         const shown = m.is_done ? DONE_COLOR : m.color;
         return (
           <View key={m.id} style={{ gap: 8 }}>
-            <View style={[styles.card, { backgroundColor: shown }]}>
-              <Text style={styles.cardTitle}>{m.name}</Text>
+            <Pressable
+  style={[styles.card, { backgroundColor: shown }]}
+  onPress={() => router.push(`/moodle/${m.id}`)}
+>
+  <Text style={styles.cardTitle}>{m.name}</Text>
               <View style={styles.actions}>
                 <Pressable
                   style={styles.pill}
@@ -112,7 +116,7 @@ export default function SemesterScreen() {
                   <Text style={styles.pillText}>{m.is_done ? 'Aus' : 'An'}</Text>
                 </Pressable>
               </View>
-            </View>
+            </Pressable>
 
             {movingId === m.id && (
               <View style={styles.moveBox}>
