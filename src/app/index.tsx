@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DONE_COLOR, PALETTE } from '@/constants/colors';
@@ -15,6 +16,7 @@ type Semester = {
 
 export default function SemestersScreen() {
   const { session } = useAuth();
+  const router = useRouter();
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [name, setName] = useState('');
   const [color, setColor] = useState(PALETTE[0]);
@@ -73,12 +75,16 @@ export default function SemestersScreen() {
       {semesters.map((s) => {
         const shown = s.is_done ? DONE_COLOR : s.color;
         return (
-          <View key={s.id} style={[styles.card, { backgroundColor: shown }]}>
-            <Text style={styles.cardTitle}>{s.name}</Text>
-            <Pressable style={styles.toggle} onPress={() => toggleDone(s)}>
-              <Text style={styles.toggleText}>{s.is_done ? 'Aus' : 'An'}</Text>
-            </Pressable>
-          </View>
+          <Pressable
+  key={s.id}
+  style={[styles.card, { backgroundColor: shown }]}
+  onPress={() => router.push(`/semester/${s.id}`)}
+>
+  <Text style={styles.cardTitle}>{s.name}</Text>
+  <Pressable style={styles.toggle} onPress={() => toggleDone(s)}>
+    <Text style={styles.toggleText}>{s.is_done ? 'Aus' : 'An'}</Text>
+  </Pressable>
+</Pressable>
         );
       })}
 
