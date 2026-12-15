@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DONE_COLOR, PALETTE } from '@/constants/colors';
 import { supabase } from '@/lib/supabase';
+import EditDeleteModal from '@/components/EditDeleteModal';
+import { deleteStorageFiles } from '@/lib/deleteFiles';
 
 
 type Semester = { id: string; name: string; color: string; is_done: boolean };
@@ -18,6 +20,24 @@ type Module = {
 export default function SemesterScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const [editing, setEditing] = useState<Semester | null>(null);
+
+async function renameSemester(newName: string) {
+  if (!editing) return;
+  const { error } = await supabase.from('semesters').update({ name: newName }).eq('id', editing.id);
+  if (error) setError(error.message);
+  setEditing(null);
+  load();
+}
+
+async function deleteSemester() {
+  if (!editing) return;
+  await deleteStorageFiles('semester', editing.id);
+  const { error } = await supabase.from('semesters').delete().eq('id', editing.id);
+  if (error) setError(error.message);
+  setEditing(null);
+  load();
+}
 
   const [semester, setSemester] = useState<Semester | null>(null);
   const [allSemesters, setAllSemesters] = useState<Semester[]>([]);
@@ -26,6 +46,24 @@ export default function SemesterScreen() {
   const [color, setColor] = useState(PALETTE[0]);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+
+
+async function renameModule(newName: string) {
+  if (!editing) return;
+  const { error } = await supabase.from('modules').update({ name: newName }).eq('id', editing.id);
+  if (error) setError(error.message);
+  setEditing(null);
+  load();
+}
+
+async function deleteModule() {
+  if (!editing) return;
+  await deleteStorageFiles('module', editing.id);
+  const { error } = await supabase.from('modules').delete().eq('id', editing.id);
+  if (error) setError(error.message);
+  setEditing(null);
+  load();
+}
 
   const load = useCallback(async () => {
     const [sem, all, mods] = await Promise.all([
@@ -62,13 +100,28 @@ export default function SemesterScreen() {
   }
 
   async function toggleDone(m: Module) {
-    const { error } = await supabase
-      .from('modules')
-      .update({ is_done: !m.is_done })
-      .eq('id', m.id);
-    if (error) setError(error.message);
-    else load();
+  const newValue = !m.is_done;
+  setError('');
+
+  // 1) المودل نفسه
+  const mod = await supabase.from('modules').update({ is_done: newValue }).eq('id', m.id);
+  if (mod.error) {
+    setError(mod.error.message);
+    return;
   }
+
+  // 2) كل مواده
+  const subs = await supabase
+    .from('subjects')
+    .update({ is_done: newValue })
+    .eq('module_id', m.id);
+  if (subs.error) {
+    setError(subs.error.message);
+    return;
+  }
+
+  load();
+}
 
   // نقل المودل لفصل تاني: بس بنغيّر semester_id
   async function moveModule(m: Module, targetSemesterId: string) {
@@ -110,6 +163,9 @@ export default function SemesterScreen() {
                   style={styles.pill}
                   onPress={() => setMovingId(movingId === m.id ? null : m.id)}
                 >
+                    <Pressable style={styles.pill} onPress={() => setEditing(m)}>
+  <Text style={styles.pillText}>✎</Text>
+</Pressable>
                   <Text style={styles.pillText}>Verschieben</Text>
                 </Pressable>
                 <Pressable style={styles.pill} onPress={() => toggleDone(m)}>
@@ -162,6 +218,15 @@ export default function SemesterScreen() {
           <Text style={styles.addText}>Hinzufügen</Text>
         </Pressable>
       </View>
+      <EditDeleteModal
+  visible={editing !== null}
+  title="Modul bearbeiten"
+  initialName={editing?.name ?? ''}
+  warning="Das Modul wird mit allen Fächern und Dateien dauerhaft gelöscht."
+  onSave={renameModule}
+  onDelete={deleteModule}
+  onClose={() => setEditing(null)}
+/>
     </ScrollView>
   );
 }

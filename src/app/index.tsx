@@ -4,6 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { DONE_COLOR, PALETTE } from '@/constants/colors';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+import EditDeleteModal from '@/components/EditDeleteModal';
+import { deleteStorageFiles } from '@/lib/deleteFiles';
 
 
 type Semester = {
@@ -17,6 +19,25 @@ type Semester = {
 export default function SemestersScreen() {
   const { session } = useAuth();
   const router = useRouter();
+  const [editing, setEditing] = useState<Semester | null>(null);
+
+async function renameSemester(newName: string) {
+  if (!editing) return;
+  const { error } = await supabase.from('semesters').update({ name: newName }).eq('id', editing.id);
+  if (error) setError(error.message);
+  setEditing(null);
+  load();
+}
+
+async function deleteSemester() {
+  if (!editing) return;
+  // حذف ملفات التخزين التابعة (قبل حذف الصفوف)
+  await deleteStorageFiles('semester', editing.id);
+  const { error } = await supabase.from('semesters').delete().eq('id', editing.id);
+  if (error) setError(error.message);
+  setEditing(null);
+  load();
+}
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [name, setName] = useState('');
   const [color, setColor] = useState(PALETTE[0]);
@@ -50,13 +71,42 @@ export default function SemestersScreen() {
   }
 
   async function toggleDone(s: Semester) {
-    const { error } = await supabase
-      .from('semesters')
-      .update({ is_done: !s.is_done })
-      .eq('id', s.id);
-    if (error) setError(error.message);
-    else load();
+  const newValue = !s.is_done;
+  setError('');
+
+  // 1) الفصل نفسه
+  const sem = await supabase.from('semesters').update({ is_done: newValue }).eq('id', s.id);
+  if (sem.error) {
+    setError(sem.error.message);
+    return;
   }
+
+  // 2) كل مودلات الفصل
+  const mods = await supabase
+    .from('modules')
+    .update({ is_done: newValue })
+    .eq('semester_id', s.id)
+    .select('id');
+  if (mods.error) {
+    setError(mods.error.message);
+    return;
+  }
+
+  // 3) كل مواد هالمودلات
+  const moduleIds = (mods.data ?? []).map((m) => m.id);
+  if (moduleIds.length > 0) {
+    const subs = await supabase
+      .from('subjects')
+      .update({ is_done: newValue })
+      .in('module_id', moduleIds);
+    if (subs.error) {
+      setError(subs.error.message);
+      return;
+    }
+  }
+
+  load();
+}
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -81,9 +131,14 @@ export default function SemestersScreen() {
   onPress={() => router.push(`/semester/${s.id}`)}
 >
   <Text style={styles.cardTitle}>{s.name}</Text>
+  <View style={{ flexDirection: 'row', gap: 8 }}>
+  <Pressable style={styles.toggle} onPress={() => setEditing(s)}>
+    <Text style={styles.toggleText}>✎</Text>
+  </Pressable>
   <Pressable style={styles.toggle} onPress={() => toggleDone(s)}>
     <Text style={styles.toggleText}>{s.is_done ? 'Aus' : 'An'}</Text>
   </Pressable>
+</View>
 </Pressable>
         );
       })}
@@ -117,6 +172,15 @@ export default function SemestersScreen() {
           <Text style={styles.addText}>Hinzufügen</Text>
         </Pressable>
       </View>
+      <EditDeleteModal
+  visible={editing !== null}
+  title="Semester bearbeiten"
+  initialName={editing?.name ?? ''}
+  warning="Das Semester wird mit allen Modulen, Fächern und Dateien dauerhaft gelöscht."
+  onSave={renameSemester}
+  onDelete={deleteSemester}
+  onClose={() => setEditing(null)}
+/>
     </ScrollView>
   );
 }
