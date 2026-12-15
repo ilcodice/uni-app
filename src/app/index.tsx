@@ -139,6 +139,12 @@ async function deleteSemester() {
     <Text style={styles.toggleText}>{s.is_done ? 'Aus' : 'An'}</Text>
   </Pressable>
 </View>
+<Pressable
+  style={[styles.aiButton, { backgroundColor: '#10b981' }]}
+  onPress={() => router.push('/stundenplan')}
+>
+  <Text style={styles.aiText}>📅 Stundenplan</Text>
+</Pressable>
 </Pressable>
         );
       })}
