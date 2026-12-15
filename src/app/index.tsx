@@ -146,6 +146,9 @@ async function deleteSemester() {
       {semesters.length === 0 && (
         <Text style={styles.empty}>Noch keine Semester. Erstelle dein erstes!</Text>
       )}
+      <Pressable style={styles.aiButton} onPress={() => router.push('/ki-plan')}>
+  <Text style={styles.aiText}>✨ KI-Plan erstellen</Text>
+</Pressable>
 
       <View style={styles.form}>
         <Text style={styles.formTitle}>Neues Semester</Text>
@@ -205,4 +208,6 @@ const styles = StyleSheet.create({
   colorSelected: { borderWidth: 3, borderColor: '#111' },
   addButton: { backgroundColor: '#3b82f6', padding: 14, borderRadius: 8, alignItems: 'center' },
   addText: { color: '#fff', fontWeight: '600', fontSize: 16 },
+  aiButton: { backgroundColor: '#8b5cf6', padding: 16, borderRadius: 12, alignItems: 'center' },
+aiText: { color: '#fff', fontWeight: '700', fontSize: 16 },
 });
