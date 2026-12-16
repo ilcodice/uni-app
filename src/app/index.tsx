@@ -6,6 +6,8 @@ import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import EditDeleteModal from '@/components/EditDeleteModal';
 import { deleteStorageFiles } from '@/lib/deleteFiles';
+import template from '@/data/soziale-arbeit-spo21.json';
+import { importTemplate } from '@/lib/importTemplate';
 
 
 type Semester = {
@@ -55,6 +57,20 @@ async function deleteSemester() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const [importing, setImporting] = useState(false);
+
+async function useTemplate() {
+  setImporting(true);
+  setError('');
+  try {
+    await importTemplate(template);
+    await load();
+  } catch (e: any) {
+    setError('Vorlage konnte nicht geladen werden: ' + (e?.message ?? 'Unbekannter Fehler'));
+  }
+  setImporting(false);
+}
 
   async function addSemester() {
     if (!name.trim()) return;
@@ -155,6 +171,17 @@ async function deleteSemester() {
       <Pressable style={styles.aiButton} onPress={() => router.push('/ki-plan')}>
   <Text style={styles.aiText}>✨ KI-Plan erstellen</Text>
 </Pressable>
+{semesters.length === 0 && (
+  <Pressable
+    style={[styles.aiButton, { backgroundColor: '#f59e0b' }]}
+    onPress={useTemplate}
+    disabled={importing}
+  >
+    <Text style={styles.aiText}>
+      {importing ? 'Bitte warten...' : '📚 Vorlage: Soziale Arbeit B.A. (SPO 2021)'}
+    </Text>
+  </Pressable>
+)}
 
       <View style={styles.form}>
         <Text style={styles.formTitle}>Neues Semester</Text>

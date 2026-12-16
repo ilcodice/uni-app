@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PALETTE } from '@/constants/colors';
 import { supabase } from '@/lib/supabase';
+import template from '@/data/soziale-arbeit-spo21.json';
+import { importTemplate } from '@/lib/importTemplate';
 
 type Unit = { name: string; uncertain: boolean };
 type Mod = { nr: number; name: string; units: Unit[] };
@@ -64,6 +66,18 @@ export default function KiPlanScreen() {
     setStatus('');
     setBusy(false);
   }
+
+  async function useTemplate() {
+  setBusy(true);
+  setError('');
+  try {
+    await importTemplate(template);
+    router.replace('/');
+  } catch (e: any) {
+    setError('Vorlage konnte nicht geladen werden: ' + (e?.message ?? 'Unbekannter Fehler'));
+    setBusy(false);
+  }
+}
 
   function removeUnit(si: number, mi: number, ui: number) {
     if (!plan) return;
@@ -140,6 +154,12 @@ export default function KiPlanScreen() {
 
       {!plan && (
         <>
+        <Pressable style={styles.template} onPress={useTemplate} disabled={busy}>
+  <Text style={styles.primaryText}>
+    {busy ? 'Bitte warten...' : '📚 Vorlage: Soziale Arbeit B.A. (SPO 2021)'}
+  </Text>
+</Pressable>
+<Text style={styles.hint}>Oder lade einen anderen Studienplan als PDF hoch (KI):</Text>
           <Text style={styles.hint}>
             Lade deinen Studienplan (PDF) hoch. Die KI erstellt daraus Semester, Module und Fächer.
             Du siehst vorher eine Vorschau.
@@ -216,4 +236,5 @@ const styles = StyleSheet.create({
   unit: { flexShrink: 1, color: '#333' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   x: { color: '#c0392b', fontWeight: '700', paddingHorizontal: 6 },
+  template: { backgroundColor: '#10b981', padding: 14, borderRadius: 8, alignItems: 'center' },
 });
