@@ -1,12 +1,16 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DONE_COLOR } from '@/constants/colors';
 import { debugText, Entry, parseTimetable } from '@/lib/parseTimetable';
 import { supabase } from '@/lib/supabase';
 
 const FUNCTION_NAME = 'read-pdf';
+const ACCENT = '#10b981';
+const DAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const RED = '#f83e3e';       // خلفية الكرت
+const RED_LIGHT = '#f87c7c'; // خلفية صناديق الكتابة
 
 function fileToBase64(uri: string): Promise<string> {
   return fetch(uri)
@@ -22,27 +26,40 @@ function fileToBase64(uri: string): Promise<string> {
     );
 }
 
-function todayIso() {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+const pad = (n: number) => String(n).padStart(2, '0');
+const toIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+function mondayOf(d: Date) {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const wd = (x.getDay() + 6) % 7; // Montag = 0
+  x.setDate(x.getDate() - wd);
+  return x;
+}
+
+function addDays(d: Date, n: number) {
+  const x = new Date(d);
+  x.setDate(x.getDate() + n);
+  return x;
 }
 
 function formatDay(date: string) {
-  return new Date(date + 'T12:00:00Z').toLocaleDateString('de-DE', {
+  return new Date(date + 'T12:00:00').toLocaleDateString('de-DE', {
     weekday: 'long',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-    timeZone: 'UTC',
   });
+}
+
+function shortDate(d: Date) {
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`;
 }
 
 export default function StundenplanScreen() {
   const router = useRouter();
   const [rows, setRows] = useState<any[]>([]);
   const [preview, setPreview] = useState<Entry[] | null>(null);
-  const [showPast, setShowPast] = useState(false);
+  const [weekStart, setWeekStart] = useState<Date>(() => mondayOf(new Date()));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -59,6 +76,22 @@ export default function StundenplanScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  function shiftWeek(n: number) {
+    setWeekStart((w) => addDays(w, 7 * n));
+  }
+
+  // سحب بالإصبع: لفوق = الأسبوع الجاي، لتحت = الأسبوع اللي قبل
+  const swipe = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) =>
+        Math.abs(g.dy) > 25 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+      onPanResponderRelease: (_e, g) => {
+        if (g.dy < -60) shiftWeek(1);
+        else if (g.dy > 60) shiftWeek(-1);
+      },
+    })
+  ).current;
 
   async function pickPdf() {
     setError('');
@@ -123,7 +156,6 @@ export default function StundenplanScreen() {
         subject_id: findSubject(e.module_nr, e.unit_nr),
       }));
 
-      // استبدال التقويم القديم بالكامل
       const del = await supabase
         .from('timetable')
         .delete()
@@ -173,16 +205,22 @@ export default function StundenplanScreen() {
     );
   }
 
-  // ----- القائمة -----
-  const today = todayIso();
-  const visible = showPast ? rows : rows.filter((r) => r.date >= today);
-  const days: Record<string, any[]> = {};
-  visible.forEach((r) => {
-    (days[r.date] ??= []).push(r);
+  // ----- الأسبوع -----
+  const todayIso = toIso(new Date());
+  const thisWeek = toIso(mondayOf(new Date()));
+  const isCurrentWeek = toIso(weekStart) === thisWeek;
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const weekIsos = weekDays.map(toIso);
+
+  const byDay: Record<string, any[]> = {};
+  rows.forEach((r) => {
+    if (weekIsos.includes(r.date)) (byDay[r.date] ??= []).push(r);
   });
+  const hasLessons = new Set(Object.keys(byDay));
+  const activeDays = weekIsos.filter((d) => byDay[d]);
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={styles.container} {...swipe.panHandlers}>
       <Pressable onPress={() => router.replace('/')}>
         <Text style={styles.back}>← Zurück</Text>
       </Pressable>
@@ -190,48 +228,123 @@ export default function StundenplanScreen() {
 
       {error !== '' && <Text style={styles.error}>{error}</Text>}
 
-      <Pressable style={styles.primary} onPress={pickPdf} disabled={busy}>
-        <Text style={styles.primaryText}>{busy ? 'Liest PDF...' : 'PDF importieren'}</Text>
-      </Pressable>
+      {/* شريط الأسبوع */}
+      <View style={[styles.weekBar, isCurrentWeek && styles.weekBarActive]}>
+        <View style={styles.weekHeader}>
+          <Pressable style={styles.arrow} onPress={() => shiftWeek(-1)}>
+            <Text style={styles.arrowText}>‹</Text>
+          </Pressable>
+          <View style={{ alignItems: 'center' }}>
+            <Text style={styles.weekTitle}>
+              {shortDate(weekDays[0])} – {shortDate(weekDays[6])}
+              {weekDays[6].getFullYear()}
+            </Text>
+            {isCurrentWeek && <Text style={styles.weekBadge}>Diese Woche</Text>}
+          </View>
+          <Pressable style={styles.arrow} onPress={() => shiftWeek(1)}>
+            <Text style={styles.arrowText}>›</Text>
+          </Pressable>
+        </View>
 
-      {rows.length > 0 && (
-        <Pressable onPress={() => setShowPast(!showPast)}>
-          <Text style={styles.cancel}>
-            {showPast ? 'Nur kommende Termine zeigen' : 'Vergangene Termine anzeigen'}
-          </Text>
-        </Pressable>
-      )}
-
-      {Object.keys(days).length === 0 && (
-        <Text style={styles.empty}>
-          {rows.length === 0 ? 'Noch kein Stundenplan importiert.' : 'Keine kommenden Termine.'}
-        </Text>
-      )}
-
-      {Object.entries(days).map(([date, list]) => (
-        <View key={date} style={{ gap: 8 }}>
-          <Text style={styles.dayTitle}>{formatDay(date)}</Text>
-          {list.map((r) => {
-            const sub = r.subjects;
-            const color = sub ? (sub.is_done ? DONE_COLOR : sub.modules?.color ?? '#6b7280') : '#6b7280';
+        <View style={styles.daysRow}>
+          {weekDays.map((d, i) => {
+            const iso = weekIsos[i];
+            const isToday = iso === todayIso;
             return (
-              <View key={r.id} style={[styles.card, { borderLeftColor: color }]}>
-                <Text style={styles.time}>
-                  {r.start_time}–{r.end_time}
-                </Text>
-                <Text style={styles.cardTitle}>
-                  {r.title}
-                  {r.kind ? ` (${r.kind})` : ''}
-                </Text>
-                <Text style={styles.meta}>
-                  {[r.room, r.lecturer].filter(Boolean).join(' · ')}
-                </Text>
-                {sub && <Text style={[styles.meta, { color }]}>{sub.name}</Text>}
+              <View key={iso} style={styles.dayCell}>
+                <Text style={styles.dayName}>{DAY_NAMES[i]}</Text>
+                <View style={[styles.dayCircle, isToday && styles.dayCircleToday]}>
+                  <Text style={[styles.dayNum, isToday && { color: '#fff' }]}>{d.getDate()}</Text>
+                </View>
+                <View style={[styles.dot, hasLessons.has(iso) && styles.dotOn]} />
               </View>
             );
           })}
         </View>
+
+        {!isCurrentWeek && (
+          <Pressable onPress={() => setWeekStart(mondayOf(new Date()))}>
+            <Text style={styles.todayBtn}>Heute</Text>
+          </Pressable>
+        )}
+      </View>
+
+      <Text style={styles.swipeHint}>
+        {Platform.OS === 'web'
+          ? 'Mit ‹ › die Woche wechseln'
+          : 'Nach oben wischen = nächste Woche'}
+      </Text>
+
+      {activeDays.length === 0 && (
+        <Text style={styles.empty}>
+          {rows.length === 0 ? 'Noch kein Stundenplan importiert.' : 'Keine Termine in dieser Woche.'}
+        </Text>
+      )}
+
+      {activeDays.map((date) => (
+        <View key={date} style={{ gap: 8 }}>
+          <Text style={[styles.dayTitle, date === todayIso && { color: ACCENT }]}>
+            {formatDay(date)}
+            {date === todayIso ? '  · Heute' : ''}
+          </Text>
+{byDay[date].map((r) => {
+  const sub = r.subjects;
+  const bg = sub?.is_done ? DONE_COLOR : RED;
+  const box = sub?.is_done ? '#b8bec7' : RED_LIGHT;
+  return (
+    <View key={r.id} style={[styles.lessonCard, { backgroundColor: bg }]}>
+      <View style={[styles.timeBox, { backgroundColor: box }]}>
+        <Text style={styles.timeStart}>{r.start_time}</Text>
+        <View style={styles.timeLine} />
+        <Text style={styles.timeEnd}>{r.end_time}</Text>
+      </View>
+
+      <View style={styles.lessonBody}>
+        <View style={[styles.titleBox, { backgroundColor: box }]}>
+          <Text style={styles.lessonTitle} numberOfLines={3}>
+            {r.title}
+          </Text>
+        </View>
+
+        {(r.room || r.lecturer) && (
+          <View style={styles.metaRow}>
+            {r.room && (
+              <View style={[styles.metaBox, { backgroundColor: box }]}>
+                <Text style={styles.metaText}>📍 {r.room}</Text>
+              </View>
+            )}
+            {r.lecturer && (
+              <View style={[styles.metaBox, { backgroundColor: box }]}>
+                <Text style={styles.metaText}>👤 {r.lecturer}</Text>
+              </View>
+            )}
+          </View>
+        )}
+
+        <View style={styles.chips}>
+          {r.kind && (
+            <View style={[styles.chip, { backgroundColor: box }]}>
+              <Text style={styles.chipText}>{r.kind}</Text>
+            </View>
+          )}
+          {sub && (
+            <View style={[styles.chip, { backgroundColor: box }]}>
+              <Text style={styles.chipText} numberOfLines={1}>
+                {sub.name}
+              </Text>
+            </View>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+})}
+        </View>
       ))}
+
+      <Pressable style={styles.primary} onPress={pickPdf} disabled={busy}>
+        <Text style={styles.primaryText}>{busy ? 'Liest PDF...' : 'PDF importieren'}</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -243,11 +356,76 @@ const styles = StyleSheet.create({
   hint: { color: '#555', fontSize: 15 },
   error: { color: '#c0392b' },
   empty: { textAlign: 'center', color: '#888', marginVertical: 20 },
-  primary: { backgroundColor: '#3b82f6', padding: 14, borderRadius: 8, alignItems: 'center' },
+  primary: { backgroundColor: '#3b82f6', padding: 14, borderRadius: 8, alignItems: 'center', marginTop: 12 },
   primaryText: { color: '#fff', fontWeight: '600', fontSize: 16 },
   cancel: { textAlign: 'center', color: '#666', fontWeight: '600' },
   previewRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, backgroundColor: '#fff', padding: 10, borderRadius: 8 },
   count: { fontWeight: '700', color: '#3b82f6' },
+lessonCard: {
+  flexDirection: 'row',
+  borderRadius: 18,
+  padding: 12,
+  gap: 12,
+  borderWidth: 2,
+  borderColor: 'rgba(255,255,255,0.35)',
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.2,
+  shadowRadius: 10,
+  elevation: 5,
+},
+timeBox: {
+  alignItems: 'center',
+  justifyContent: 'center',
+  minWidth: 62,
+  paddingVertical: 10,
+  paddingHorizontal: 8,
+  borderRadius: 12,
+},
+timeStart: { color: '#fff', fontWeight: '800', fontSize: 16 },
+timeLine: { width: 2, height: 14, backgroundColor: 'rgba(255,255,255,0.6)', marginVertical: 4, borderRadius: 1 },
+timeEnd: { color: '#fff', fontWeight: '600', fontSize: 14 },
+lessonBody: { flex: 1, gap: 8 },
+titleBox: {
+  paddingVertical: 8,
+  paddingHorizontal: 12,
+  borderRadius: 12,
+},
+lessonTitle: { color: '#fff', fontSize: 17, fontWeight: '700', letterSpacing: 0.2 },
+metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+metaBox: {
+  paddingVertical: 5,
+  paddingHorizontal: 10,
+  borderRadius: 10,
+},
+metaText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+chip: {
+  paddingVertical: 4,
+  paddingHorizontal: 10,
+  borderRadius: 12,
+  maxWidth: '100%',
+},
+chipText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+
+  weekBar: { backgroundColor: '#fff', borderRadius: 16, padding: 14, gap: 10, borderWidth: 2, borderColor: 'transparent' },
+  weekBarActive: { borderColor: ACCENT, backgroundColor: '#ecfdf5' },
+  weekHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  arrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#f3f4f6', alignItems: 'center', justifyContent: 'center' },
+  arrowText: { fontSize: 26, fontWeight: '700', color: '#374151', marginTop: -3 },
+  weekTitle: { fontSize: 17, fontWeight: '700' },
+  weekBadge: { color: ACCENT, fontWeight: '700', fontSize: 13 },
+  daysRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  dayCell: { alignItems: 'center', flex: 1, gap: 4 },
+  dayName: { color: '#6b7280', fontSize: 12, fontWeight: '600' },
+  dayCircle: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  dayCircleToday: { backgroundColor: ACCENT },
+  dayNum: { fontWeight: '700', fontSize: 15 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'transparent' },
+  dotOn: { backgroundColor: '#3b82f6' },
+  todayBtn: { textAlign: 'center', color: '#3b82f6', fontWeight: '700' },
+  swipeHint: { textAlign: 'center', color: '#9ca3af', fontSize: 12 },
+
   dayTitle: { fontSize: 16, fontWeight: '700', marginTop: 8 },
   card: { backgroundColor: '#fff', padding: 14, borderRadius: 10, borderLeftWidth: 6, gap: 2 },
   time: { fontWeight: '700' },
