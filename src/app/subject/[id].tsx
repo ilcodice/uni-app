@@ -26,8 +26,8 @@ type Item = {
 };
 
 const TITLES: Record<Section, string> = {
-  pruefung: 'Prüfung',
-  teilnahme: 'Teilnahmeleistung',
+  pruefung: '📝 Prüfung',
+  teilnahme: '🙋 Teilnahmeleistung',
 };
 
 export default function SubjectScreen() {
@@ -74,7 +74,6 @@ export default function SubjectScreen() {
     const list: Item[] = res.data ?? [];
     setItems(list);
 
-    // روابط مؤقتة لعرض/فتح الملفات (ساعة واحدة)
     const map: Record<string, string> = {};
     for (const it of list) {
       if (it.storage_path) {
@@ -165,7 +164,9 @@ export default function SubjectScreen() {
       </Pressable>
 
       <View style={[styles.header, { backgroundColor: color }]}>
-        <Text style={styles.headerTitle}>{subject?.name ?? '...'}</Text>
+        <View style={styles.box}>
+          <Text style={styles.headerTitle}>{subject?.name ?? '...'}</Text>
+        </View>
       </View>
 
       <View style={styles.tabs}>
@@ -183,81 +184,129 @@ export default function SubjectScreen() {
       {error !== '' && <Text style={styles.error}>{error}</Text>}
 
       {items.map((it) => (
-        <View key={it.id} style={styles.item}>
-          {it.type === 'text' && <Text style={styles.itemText}>{it.text_content}</Text>}
+        <View key={it.id} style={[styles.item, { backgroundColor: color }]}>
+          {it.type === 'text' && (
+            <View style={styles.box}>
+              <Text style={styles.itemText}>{it.text_content}</Text>
+            </View>
+          )}
 
           {it.type === 'image' && (
             <>
               {urls[it.id] && (
                 <Image source={{ uri: urls[it.id] }} style={styles.image} resizeMode="contain" />
               )}
-              <Text style={styles.fileName}>{it.file_name}</Text>
+              <View style={styles.box}>
+                <Text style={styles.itemText}>🖼️ {it.file_name}</Text>
+              </View>
             </>
           )}
 
           {it.type === 'pdf' && (
-            <Pressable onPress={() => urls[it.id] && Linking.openURL(urls[it.id])}>
-              <Text style={styles.pdf}>📄 {it.file_name}</Text>
-              <Text style={styles.open}>Öffnen</Text>
+            <Pressable
+              style={styles.box}
+              onPress={() => urls[it.id] && Linking.openURL(urls[it.id])}
+            >
+              <Text style={styles.itemText}>📄 {it.file_name}</Text>
+              <Text style={styles.open}>Öffnen ›</Text>
             </Pressable>
           )}
 
-          <Pressable onPress={() => deleteItem(it)}>
-            <Text style={styles.delete}>Löschen</Text>
+          <Pressable style={styles.deleteBtn} onPress={() => deleteItem(it)}>
+            <Text style={styles.deleteText}>Löschen</Text>
           </Pressable>
         </View>
       ))}
 
       {items.length === 0 && <Text style={styles.empty}>Noch keine Einträge.</Text>}
 
-      <View style={styles.form}>
-        <Text style={styles.formTitle}>Notiz hinzufügen</Text>
+      <View style={[styles.form, { backgroundColor: color }]}>
+        <View style={styles.box}>
+          <Text style={styles.formTitle}>Notiz hinzufügen</Text>
+        </View>
         <TextInput
-          style={[styles.input, { minHeight: 90 }]}
+          style={styles.input}
           placeholder="Text eingeben..."
+          placeholderTextColor="rgba(255,255,255,0.75)"
           multiline
           value={text}
           onChangeText={setText}
         />
-        <Pressable style={[styles.button, { backgroundColor: color }]} onPress={saveText}>
-          <Text style={styles.buttonText}>Text speichern</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.buttonOutline, { borderColor: color }]}
-          onPress={uploadFile}
-          disabled={busy}
-        >
-          <Text style={[styles.buttonOutlineText, { color }]}>
-            {busy ? 'Lädt hoch...' : 'PDF / Bild hochladen'}
-          </Text>
-        </Pressable>
+        <View style={styles.row}>
+          <Pressable style={[styles.pill, { flex: 1 }]} onPress={saveText}>
+            <Text style={styles.pillText}>Text speichern</Text>
+          </Pressable>
+          <Pressable style={[styles.pill, { flex: 1 }]} onPress={uploadFile} disabled={busy}>
+            <Text style={styles.pillText}>{busy ? 'Lädt hoch...' : '📎 PDF / Bild'}</Text>
+          </Pressable>
+        </View>
       </View>
     </ScrollView>
   );
 }
 
+const SOFT = 'rgba(255,255,255,0.22)';
+
 const styles = StyleSheet.create({
   container: { padding: 20, gap: 12, maxWidth: 600, width: '100%', alignSelf: 'center' },
   back: { color: '#3b82f6', fontWeight: '600', fontSize: 16 },
-  header: { padding: 20, borderRadius: 12 },
-  headerTitle: { color: '#fff', fontSize: 24, fontWeight: '700' },
+  header: {
+    padding: 12,
+    borderRadius: 18,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+  headerTitle: { color: '#fff', fontSize: 22, fontWeight: '700' },
+  box: { backgroundColor: SOFT, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12 },
+
   tabs: { flexDirection: 'row', gap: 8 },
-  tab: { flex: 1, padding: 12, borderRadius: 10, backgroundColor: '#e5e7eb', alignItems: 'center' },
+  tab: { flex: 1, padding: 13, borderRadius: 14, backgroundColor: '#e5e7eb', alignItems: 'center' },
   tabText: { fontWeight: '700', color: '#374151' },
+
   error: { color: '#c0392b' },
-  item: { backgroundColor: '#fff', padding: 14, borderRadius: 12, gap: 8 },
-  itemText: { fontSize: 16 },
-  image: { width: '100%', height: 220, borderRadius: 8 },
-  fileName: { color: '#666' },
-  pdf: { fontSize: 16, fontWeight: '600' },
-  open: { color: '#3b82f6', fontWeight: '600' },
-  delete: { color: '#c0392b', fontWeight: '600' },
   empty: { textAlign: 'center', color: '#888', marginVertical: 10 },
-  form: { backgroundColor: '#fff', padding: 16, borderRadius: 12, gap: 12, marginTop: 12 },
-  formTitle: { fontSize: 18, fontWeight: '600' },
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, fontSize: 16, textAlignVertical: 'top' },
-  button: { padding: 14, borderRadius: 8, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
-  buttonOutline: { padding: 14, borderRadius: 8, alignItems: 'center', borderWidth: 2 },
-  buttonOutlineText: { fontWeight: '600', fontSize: 16 },
+
+  item: {
+    padding: 12,
+    borderRadius: 18,
+    gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+  itemText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  image: { width: '100%', height: 220, borderRadius: 12, backgroundColor: SOFT },
+  open: { color: '#fff', fontWeight: '800', marginTop: 4 },
+  deleteBtn: { backgroundColor: SOFT, paddingVertical: 9, borderRadius: 12, alignItems: 'center' },
+  deleteText: { color: '#fff', fontWeight: '700' },
+
+  form: {
+    padding: 12,
+    borderRadius: 18,
+    gap: 10,
+    marginTop: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+  formTitle: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  input: {
+    backgroundColor: SOFT,
+    color: '#fff',
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 16,
+    minHeight: 90,
+    textAlignVertical: 'top',
+  },
+  row: { flexDirection: 'row', gap: 8 },
+  pill: { backgroundColor: SOFT, paddingVertical: 13, borderRadius: 12, alignItems: 'center' },
+  pillText: { color: '#fff', fontWeight: '700' },
 });

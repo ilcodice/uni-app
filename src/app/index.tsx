@@ -126,15 +126,24 @@ async function useTemplate() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Semester</Text>
-          <Text style={styles.email}>{session?.user.email}</Text>
-        </View>
-        <Pressable onPress={() => supabase.auth.signOut()}>
-          <Text style={styles.logout}>Abmelden</Text>
-        </Pressable>
-      </View>
+      <View style={styles.headerCard}>
+  <View style={styles.headerRow}>
+    <View style={styles.headerBox}>
+      <Text style={styles.headerTitle}>Semester</Text>
+    </View>
+    <Pressable style={styles.headerPill} onPress={() => router.push('/stundenplan')}>
+      <Text style={styles.headerPillText}>📅</Text>
+    </Pressable>
+    <Pressable style={styles.headerPill} onPress={() => supabase.auth.signOut()}>
+      <Text style={styles.headerPillText}>Abmelden</Text>
+    </Pressable>
+  </View>
+  <View style={styles.headerBox}>
+    <Text style={styles.headerEmail} numberOfLines={1}>
+      {session?.user.email}
+    </Text>
+  </View>
+</View>
 
       {error !== '' && <Text style={styles.error}>{error}</Text>}
 
@@ -272,4 +281,34 @@ semPill: {
   alignItems: 'center',
 },
 semPillText: { color: '#fff', fontWeight: '700' },
+headerCard: {
+  backgroundColor: '#3b82f6',
+  padding: 12,
+  borderRadius: 18,
+  gap: 10,
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.2,
+  shadowRadius: 10,
+  elevation: 5,
+},
+headerRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
+headerBox: {
+  flex: 1,
+  backgroundColor: 'rgba(255,255,255,0.22)',
+  paddingVertical: 12,
+  paddingHorizontal: 16,
+  borderRadius: 12,
+  justifyContent: 'center',
+},
+headerTitle: { color: '#fff', fontSize: 22, fontWeight: '700' },
+headerEmail: { color: '#fff', fontSize: 14, fontWeight: '600' },
+headerPill: {
+  backgroundColor: 'rgba(255,255,255,0.22)',
+  paddingHorizontal: 14,
+  borderRadius: 12,
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+headerPillText: { color: '#fff', fontWeight: '700' },
 });

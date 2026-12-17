@@ -22,11 +22,7 @@ export default function ModuleScreen() {
   const load = useCallback(async () => {
     const [mod, subs] = await Promise.all([
       supabase.from('modules').select('*').eq('id', id).single(),
-      supabase
-        .from('subjects')
-        .select('*')
-        .eq('module_id', id)
-        .order('position', { ascending: true }),
+      supabase.from('subjects').select('*').eq('module_id', id).order('position', { ascending: true }),
     ]);
     if (mod.error) setError(mod.error.message);
     else setModule(mod.data);
@@ -52,10 +48,7 @@ export default function ModuleScreen() {
   }
 
   async function toggleDone(s: Subject) {
-    const { error } = await supabase
-      .from('subjects')
-      .update({ is_done: !s.is_done })
-      .eq('id', s.id);
+    const { error } = await supabase.from('subjects').update({ is_done: !s.is_done }).eq('id', s.id);
     if (error) setError(error.message);
     else load();
   }
@@ -82,9 +75,7 @@ export default function ModuleScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Pressable
-        onPress={() =>
-          module ? router.replace(`/semester/${module.semester_id}`) : router.replace('/')
-        }
+        onPress={() => (module ? router.replace(`/semester/${module.semester_id}`) : router.replace('/'))}
       >
         <Text style={styles.back}>← Zurück</Text>
       </Pressable>
@@ -96,14 +87,16 @@ export default function ModuleScreen() {
       {error !== '' && <Text style={styles.error}>{error}</Text>}
 
       {subjects.map((s) => {
-        // لون المودل، ورمادي إذا خلصت المادة
         const bg = s.is_done ? DONE_COLOR : module?.color ?? '#3b82f6';
         return (
-          <View key={s.id} style={[styles.subjectCard, { backgroundColor: bg }]}>
+          <Pressable
+            key={s.id}
+            style={[styles.subjectCard, { backgroundColor: bg }]}
+            onPress={() => router.push(`/unit/${s.id}`)}
+          >
             <View style={styles.subjectTitleBox}>
               <Text style={styles.subjectTitle}>{s.name}</Text>
             </View>
-
             <View style={styles.subjectActions}>
               <Pressable style={styles.subjectPill} onPress={() => setEditing(s)}>
                 <Text style={styles.subjectPillText}>✎</Text>
@@ -124,7 +117,7 @@ export default function ModuleScreen() {
                 <Text style={styles.subjectPillText}>{s.is_done ? 'Aus' : 'An'}</Text>
               </Pressable>
             </View>
-          </View>
+          </Pressable>
         );
       })}
 
@@ -132,12 +125,7 @@ export default function ModuleScreen() {
 
       <View style={styles.form}>
         <Text style={styles.formTitle}>Neues Fach</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="z.B. u1"
-          value={name}
-          onChangeText={setName}
-        />
+        <TextInput style={styles.input} placeholder="z.B. u1" value={name} onChangeText={setName} />
         <Pressable style={styles.addButton} onPress={addSubject}>
           <Text style={styles.addText}>Hinzufügen</Text>
         </Pressable>
@@ -156,6 +144,8 @@ export default function ModuleScreen() {
   );
 }
 
+const SOFT = 'rgba(255,255,255,0.22)';
+
 const styles = StyleSheet.create({
   container: { padding: 20, gap: 12, maxWidth: 600, width: '100%', alignSelf: 'center' },
   back: { color: '#3b82f6', fontWeight: '600', fontSize: 16 },
@@ -168,7 +158,6 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, fontSize: 16 },
   addButton: { backgroundColor: '#3b82f6', padding: 14, borderRadius: 8, alignItems: 'center' },
   addText: { color: '#fff', fontWeight: '600', fontSize: 16 },
-
   subjectCard: {
     padding: 12,
     borderRadius: 18,
@@ -179,16 +168,11 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 5,
   },
-  subjectTitleBox: {
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-  },
+  subjectTitleBox: { backgroundColor: SOFT, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 12 },
   subjectTitle: { color: '#fff', fontSize: 17, fontWeight: '700', letterSpacing: 0.2 },
   subjectActions: { flexDirection: 'row', gap: 8 },
   subjectPill: {
-    backgroundColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: SOFT,
     paddingVertical: 11,
     paddingHorizontal: 10,
     borderRadius: 12,
