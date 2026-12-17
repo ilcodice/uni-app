@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { DONE_COLOR, PALETTE } from '@/constants/colors';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';import { DONE_COLOR, PALETTE } from '@/constants/colors';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import EditDeleteModal from '@/components/EditDeleteModal';
@@ -143,6 +142,20 @@ async function useTemplate() {
       {session?.user.email}
     </Text>
   </View>
+  <View style={styles.headerRow}>
+  <Pressable
+    style={[styles.headerPill, styles.linkPill]}
+    onPress={() => Linking.openURL('https://webmail.ash-berlin.eu/?_task=mail&_mbox=INBOX')}
+  >
+    <Text style={styles.headerPillText}>✉️ Webmail</Text>
+  </Pressable>
+  <Pressable
+    style={[styles.headerPill, styles.linkPill]}
+    onPress={() => Linking.openURL('https://moodle.ash-berlin.eu/login/index.php')}
+  >
+    <Text style={styles.headerPillText}>🎓 Moodle</Text>
+  </Pressable>
+</View>
 </View>
 
       {error !== '' && <Text style={styles.error}>{error}</Text>}
@@ -168,6 +181,7 @@ async function useTemplate() {
           <Text style={styles.semPillText}>{s.is_done ? 'Aus' : 'An'}</Text>
         </Pressable>
       </View>
+      
     </Pressable>
   );
 })}
@@ -286,6 +300,7 @@ headerCard: {
   padding: 12,
   borderRadius: 18,
   gap: 10,
+  marginBottom: 35,
   shadowColor: '#000',
   shadowOffset: { width: 0, height: 4 },
   shadowOpacity: 0.2,
@@ -311,4 +326,5 @@ headerPill: {
   justifyContent: 'center',
 },
 headerPillText: { color: '#fff', fontWeight: '700' },
+linkPill: { flex: 1, paddingVertical: 12 },
 });
