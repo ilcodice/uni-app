@@ -139,31 +139,29 @@ async function useTemplate() {
       {error !== '' && <Text style={styles.error}>{error}</Text>}
 
       {semesters.map((s) => {
-        const shown = s.is_done ? DONE_COLOR : s.color;
-        return (
-          <Pressable
-  key={s.id}
-  style={[styles.card, { backgroundColor: shown }]}
-  onPress={() => router.push(`/semester/${s.id}`)}
->
-  <Text style={styles.cardTitle}>{s.name}</Text>
-  <View style={{ flexDirection: 'row', gap: 8 }}>
-  <Pressable style={styles.toggle} onPress={() => setEditing(s)}>
-    <Text style={styles.toggleText}>✎</Text>
-  </Pressable>
-  <Pressable style={styles.toggle} onPress={() => toggleDone(s)}>
-    <Text style={styles.toggleText}>{s.is_done ? 'Aus' : 'An'}</Text>
-  </Pressable>
-</View>
-<Pressable
-  style={[styles.aiButton, { backgroundColor: '#10b981' }]}
-  onPress={() => router.push('/stundenplan')}
->
-  <Text style={styles.aiText}>📅 Stundenplan</Text>
-</Pressable>
-</Pressable>
-        );
-      })}
+  const shown = s.is_done ? DONE_COLOR : s.color;
+  return (
+    <Pressable
+      key={s.id}
+      style={[styles.semCard, { backgroundColor: shown }]}
+      onPress={() => router.push(`/semester/${s.id}`)}
+    >
+      <View style={styles.semTitleBox}>
+        <Text style={styles.semTitle} numberOfLines={2}>
+          {s.name}
+        </Text>
+      </View>
+      <View style={styles.semActions}>
+        <Pressable style={styles.semPill} onPress={() => setEditing(s)}>
+          <Text style={styles.semPillText}>✎</Text>
+        </Pressable>
+        <Pressable style={styles.semPill} onPress={() => toggleDone(s)}>
+          <Text style={styles.semPillText}>{s.is_done ? 'Aus' : 'An'}</Text>
+        </Pressable>
+      </View>
+    </Pressable>
+  );
+})}
 
       {semesters.length === 0 && (
         <Text style={styles.empty}>Noch keine Semester. Erstelle dein erstes!</Text>
@@ -243,4 +241,35 @@ const styles = StyleSheet.create({
   addText: { color: '#fff', fontWeight: '600', fontSize: 16 },
   aiButton: { backgroundColor: '#8b5cf6', padding: 16, borderRadius: 12, alignItems: 'center' },
 aiText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+semCard: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 10,
+  padding: 12,
+  borderRadius: 18,
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.2,
+  shadowRadius: 10,
+  elevation: 5,
+},
+semTitleBox: {
+  flexShrink: 1,
+  backgroundColor: 'rgba(255,255,255,0.22)',
+  paddingVertical: 12,
+  paddingHorizontal: 16,
+  borderRadius: 12,
+},
+semTitle: { color: '#fff', fontSize: 18, fontWeight: '700', letterSpacing: 0.2 },
+semActions: { flexDirection: 'row', gap: 8 },
+semPill: {
+  backgroundColor: 'rgba(255,255,255,0.22)',
+  paddingVertical: 12,
+  paddingHorizontal: 14,
+  borderRadius: 12,
+  minWidth: 46,
+  alignItems: 'center',
+},
+semPillText: { color: '#fff', fontWeight: '700' },
 });

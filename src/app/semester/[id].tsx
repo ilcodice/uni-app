@@ -154,25 +154,27 @@ async function deleteModule() {
         return (
           <View key={m.id} style={{ gap: 8 }}>
             <Pressable
-  style={[styles.card, { backgroundColor: shown }]}
+  style={[styles.modCard, { backgroundColor: shown }]}
   onPress={() => router.push(`/moodle/${m.id}`)}
 >
-  <Text style={styles.cardTitle}>{m.name}</Text>
-              <View style={styles.actions}>
-                <Pressable
-                  style={styles.pill}
-                  onPress={() => setMovingId(movingId === m.id ? null : m.id)}
-                >
-                    <Pressable style={styles.pill} onPress={() => setEditing(m)}>
-  <Text style={styles.pillText}>✎</Text>
+  <View style={styles.modTitleBox}>
+    <Text style={styles.modTitle}>{m.name}</Text>
+  </View>
+  <View style={styles.modActions}>
+    <Pressable style={styles.modPill} onPress={() => setEditing(m)}>
+      <Text style={styles.modPillText}>✎</Text>
+    </Pressable>
+    <Pressable
+      style={[styles.modPill, { flex: 1 }]}
+      onPress={() => setMovingId(movingId === m.id ? null : m.id)}
+    >
+      <Text style={styles.modPillText}>Verschieben</Text>
+    </Pressable>
+    <Pressable style={styles.modPill} onPress={() => toggleDone(m)}>
+      <Text style={styles.modPillText}>{m.is_done ? 'Aus' : 'An'}</Text>
+    </Pressable>
+  </View>
 </Pressable>
-                  <Text style={styles.pillText}>Verschieben</Text>
-                </Pressable>
-                <Pressable style={styles.pill} onPress={() => toggleDone(m)}>
-                  <Text style={styles.pillText}>{m.is_done ? 'Aus' : 'An'}</Text>
-                </Pressable>
-              </View>
-            </Pressable>
 
             {movingId === m.id && (
               <View style={styles.moveBox}>
@@ -254,4 +256,31 @@ const styles = StyleSheet.create({
   colorSelected: { borderWidth: 3, borderColor: '#111' },
   addButton: { backgroundColor: '#3b82f6', padding: 14, borderRadius: 8, alignItems: 'center' },
   addText: { color: '#fff', fontWeight: '600', fontSize: 16 },
+  modCard: {
+  padding: 12,
+  borderRadius: 18,
+  gap: 10,
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.2,
+  shadowRadius: 10,
+  elevation: 5,
+},
+modTitleBox: {
+  backgroundColor: 'rgba(255,255,255,0.22)',
+  paddingVertical: 12,
+  paddingHorizontal: 16,
+  borderRadius: 12,
+},
+modTitle: { color: '#fff', fontSize: 17, fontWeight: '700', letterSpacing: 0.2 },
+modActions: { flexDirection: 'row', gap: 8 },
+modPill: {
+  backgroundColor: 'rgba(255,255,255,0.22)',
+  paddingVertical: 11,
+  paddingHorizontal: 14,
+  borderRadius: 12,
+  minWidth: 46,
+  alignItems: 'center',
+},
+modPillText: { color: '#fff', fontWeight: '700' },
 });
