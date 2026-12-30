@@ -155,6 +155,13 @@ async function useTemplate() {
   >
     <Text style={styles.headerPillText}>🎓 Moodle</Text>
   </Pressable>
+
+  <Pressable
+    style={[styles.headerPill, styles.linkPill]}
+    onPress={() => Linking.openURL('https://www.ash-berlin.eu/qisserver/rds?state=user&type=0&category=menu.browse&breadCrumbSource=portal&startpage=portal.vm&chco=y')}
+  >
+    <Text style={styles.headerPillText}>LSF</Text>
+  </Pressable>
 </View>
 </View>
 
